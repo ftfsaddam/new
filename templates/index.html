@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>বাংলা YouTube মেটাডেটা জেনারেটর</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Noto Sans Bengali', Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 860px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 0 30px;
+        }
+
+        header h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: #a8b2d8;
+            font-size: 1rem;
+        }
+
+        .youtube-icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .input-card {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 24px;
+            backdrop-filter: blur(10px);
+        }
+
+        .input-card label {
+            display: block;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #ccd6f6;
+            margin-bottom: 10px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        textarea {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            padding: 14px 16px;
+            color: #fff;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 80px;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+
+        textarea:focus {
+            border-color: #64ffda;
+        }
+
+        textarea::placeholder {
+            color: #8892b0;
+        }
+
+        .btn-generate {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 0 28px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            white-space: nowrap;
+            min-width: 130px;
+            font-family: inherit;
+        }
+
+        .btn-generate:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn-generate:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            padding: 30px;
+            color: #a8b2d8;
+        }
+
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 4px solid rgba(255,255,255,0.15);
+            border-top-color: #f5576c;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 14px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+        }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 18px;
+            backdrop-filter: blur(10px);
+            position: relative;
+        }
+
+        .result-card .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .card-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+
+        .label-title { background: rgba(100, 255, 218, 0.15); color: #64ffda; }
+        .label-desc  { background: rgba(249, 180, 45, 0.15);  color: #f9b42d; }
+        .label-tags  { background: rgba(240, 147, 251, 0.15); color: #f093fb; }
+
+        .btn-copy {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #ccd6f6;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background 0.15s;
+            font-family: inherit;
+        }
+
+        .btn-copy:hover { background: rgba(255,255,255,0.15); }
+        .btn-copy.copied { color: #64ffda; border-color: #64ffda; }
+
+        .result-text {
+            color: #e6e6e6;
+            font-size: 0.97rem;
+            line-height: 1.75;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .tags-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .tag-chip {
+            background: rgba(240, 147, 251, 0.12);
+            border: 1px solid rgba(240, 147, 251, 0.3);
+            color: #f093fb;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.88rem;
+        }
+
+        .error-box {
+            display: none;
+            background: rgba(245, 87, 108, 0.15);
+            border: 1px solid rgba(245, 87, 108, 0.4);
+            border-radius: 10px;
+            padding: 16px 20px;
+            color: #ff6b8a;
+            margin-bottom: 18px;
+            font-size: 0.95rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px 0 10px;
+            color: #4a5568;
+            font-size: 0.82rem;
+        }
+
+        @media (max-width: 600px) {
+            header h1 { font-size: 1.5rem; }
+            .input-row { flex-direction: column; }
+            .btn-generate { padding: 14px; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="youtube-icon">📹</div>
+            <h1>বাংলা YouTube মেটাডেটা জেনারেটর</h1>
+            <p>ভিডিওর বিষয় লিখুন, AI আপনার জন্য বাংলায় টাইটেল, ডেসক্রিপশন ও ট্যাগ তৈরি করবে</p>
+        </header>
+
+        <div class="input-card">
+            <label for="topic">🎯 ভিডিওর বিষয় লিখুন</label>
+            <div class="input-row">
+                <textarea
+                    id="topic"
+                    placeholder="যেমন: বাংলাদেশে সেরা রান্নার রেসিপি, ফটোগ্রাফি টিপস, পাইথন প্রোগ্রামিং শেখার পদ্ধতি..."
+                ></textarea>
+                <button class="btn-generate" id="generateBtn" onclick="generate()">
+                    ✨ তৈরি করুন
+                </button>
+            </div>
+        </div>
+
+        <div class="error-box" id="errorBox"></div>
+
+        <div class="loader" id="loader">
+            <div class="spinner"></div>
+            <p>Claude AI দিয়ে বাংলা কন্টেন্ট তৈরি হচ্ছে...</p>
+        </div>
+
+        <div class="results" id="results">
+            <!-- Title -->
+            <div class="result-card">
+                <div class="card-header">
+                    <span class="card-label label-title">📌 টাইটেল</span>
+                    <button class="btn-copy" onclick="copyText('titleText', this)">📋 কপি করুন</button>
+                </div>
+                <div class="result-text" id="titleText"></div>
+            </div>
+
+            <!-- Description -->
+            <div class="result-card">
+                <div class="card-header">
+                    <span class="card-label label-desc">📝 ডেসক্রিপশন</span>
+                    <button class="btn-copy" onclick="copyText('descText', this)">📋 কপি করুন</button>
+                </div>
+                <div class="result-text" id="descText"></div>
+            </div>
+
+            <!-- Tags -->
+            <div class="result-card">
+                <div class="card-header">
+                    <span class="card-label label-tags">🏷️ ট্যাগস</span>
+                    <button class="btn-copy" onclick="copyText('tagsRaw', this)">📋 কপি করুন</button>
+                </div>
+                <div class="tags-list" id="tagsList"></div>
+                <div style="display:none" id="tagsRaw"></div>
+            </div>
+        </div>
+
+        <footer>Powered by Claude AI (claude-opus-4-8) &bull; Made for Bengali Content Creators</footer>
+    </div>
+
+    <script>
+        async function generate() {
+            const topic = document.getElementById('topic').value.trim();
+            const btn = document.getElementById('generateBtn');
+            const loader = document.getElementById('loader');
+            const results = document.getElementById('results');
+            const errorBox = document.getElementById('errorBox');
+
+            if (!topic) {
+                errorBox.textContent = 'অনুগ্রহ করে ভিডিওর বিষয় লিখুন।';
+                errorBox.style.display = 'block';
+                return;
+            }
+
+            errorBox.style.display = 'none';
+            results.style.display = 'none';
+            loader.style.display = 'block';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ topic })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'কিছু একটা সমস্যা হয়েছে');
+                }
+
+                document.getElementById('titleText').textContent = data.title;
+                document.getElementById('descText').textContent = data.description;
+
+                const tags = data.tags.split(',').map(t => t.trim()).filter(Boolean);
+                const tagsList = document.getElementById('tagsList');
+                tagsList.innerHTML = tags.map(t => `<span class="tag-chip">${t}</span>`).join('');
+                document.getElementById('tagsRaw').textContent = data.tags;
+
+                results.style.display = 'block';
+                results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            } catch (err) {
+                errorBox.textContent = '❌ ' + err.message;
+                errorBox.style.display = 'block';
+            } finally {
+                loader.style.display = 'none';
+                btn.disabled = false;
+            }
+        }
+
+        async function copyText(elementId, btn) {
+            const text = document.getElementById(elementId).textContent;
+            try {
+                await navigator.clipboard.writeText(text);
+                btn.textContent = '✅ কপি হয়েছে';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = '📋 কপি করুন';
+                    btn.classList.remove('copied');
+                }, 2000);
+            } catch {
+                btn.textContent = '❌ ব্যর্থ';
+                setTimeout(() => { btn.textContent = '📋 কপি করুন'; }, 2000);
+            }
+        }
+
+        document.getElementById('topic').addEventListener('keydown', e => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) generate();
+        });
+    </script>
+</body>
+</html>
