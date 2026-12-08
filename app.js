@@ -6,11 +6,10 @@ const DB = {
   open() {
     return new Promise(res => {
       try {
-        const r = indexedDB.open('khoroch-khata', 1);
+        const r = indexedDB.open('khoroch-khata', 2);
         r.onupgradeneeded = () => {
           const d = r.result;
-          d.createObjectStore('entries', { keyPath: 'id' });
-          d.createObjectStore('meta', { keyPath: 'k' });
+          for (const n of ['entries', 'meta', 'debts']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: n === 'meta' ? 'k' : 'id' });
         };
         r.onsuccess = () => { DB.db = r.result; res(); };
         r.onerror = () => res();
@@ -52,6 +51,9 @@ const plain = o => JSON.parse(JSON.stringify(o));
 const Store = {
   putEntry: e => Cloud.db ? cEntries().doc(e.id).set(plain(e)) : DB.put('entries', e),
   delEntry: id => Cloud.db ? cEntries().doc(id).delete() : DB.del('entries', id),
+  putDebt: x => Cloud.db ? Cloud.db.collection(Cloud.base + '/lists/debts').doc(x.id).set(plain(x)) : DB.put('debts', x),
+  delDebt: id => Cloud.db ? Cloud.db.collection(Cloud.base + '/lists/debts').doc(id).delete() : DB.del('debts', id),
+  async allDebts() { if (Cloud.db) { const q = await Cloud.db.collection(Cloud.base + '/lists/debts').get(); return q.docs.map(d => ({ ...d.data() })); } return (await DB.all('debts')) || []; },
   putMeta: m => Cloud.db ? cMeta().doc(m.k).set(plain(m)) : DB.put('meta', m),
   async loadAll() {
     if (Cloud.db) {
@@ -87,6 +89,7 @@ const ICONS = {
   key: `<circle ${sw} cx="8" cy="15" r="4"/><path ${sw} d="M11 12l9-9M17 6l3 3"/>`,
   coin: `<circle ${sw} cx="12" cy="12" r="9"/><path ${sw} d="M9 9h5a2 2 0 0 1 0 4H9m0-4v8m0-4h5"/>`,
   // nav
+  people: `<circle ${sw} cx="9" cy="8" r="3.5"/><path ${sw} d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>`,
   list: `<path ${sw} d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>`,
   chart: `<path ${sw} d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>`,
   gear: `<circle ${sw} cx="12" cy="12" r="3.5"/><path ${sw} d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>`,
@@ -124,12 +127,12 @@ const METHODS = [['cash','ক্যাশ','Cash'],['bkash','বিকাশ','b
 
 /* ---------- i18n ---------- */
 const TX = {
-  bn: { app:'খরচের খাতা', home:'হোম', list:'লেনদেন', report:'রিপোর্ট', settings:'সেটিংস', savings:'এই মাসের সঞ্চয়', income:'আয়', expense:'ব্যয়', balance:'সঞ্চয়', today:'আজ', yesterday:'গতকাল', recent:'সাম্প্রতিক লেনদেন', noEntries:'এখনো কোনো এন্ট্রি নেই। নিচের + চেপে প্রথম এন্ট্রি দিন।', newEntry:'নতুন এন্ট্রি', editEntry:'এন্ট্রি এডিট', cancel:'বাতিল', amount:'পরিমাণ', category:'ক্যাটাগরি', date:'তারিখ', method:'মাধ্যম', note:'নোট', notePh:'ঐচ্ছিক', save:'সেভ করুন', del:'মুছে ফেলুন', saved:'সেভ হয়েছে', deleted:'মুছে ফেলা হয়েছে', undo:'ফিরিয়ে আনুন', needAmt:'টাকার পরিমাণ দিন', needCat:'একটা ক্যাটাগরি বাছুন', search:'খুঁজুন (নোট বা ক্যাটাগরি)', all:'সব', daily:'দৈনিক', monthly:'মাসিক', yearly:'বার্ষিক', byCat:'ক্যাটাগরি অনুযায়ী ব্যয়', byCatIn:'ক্যাটাগরি অনুযায়ী আয়', inVsEx:'আয় বনাম ব্যয়', perDay:'দিন অনুযায়ী ব্যয়', nothing:'এই সময়ে কোনো লেনদেন নেই', language:'ভাষা', theme:'থিম', auto:'অটো', light:'লাইট', dark:'ডার্ক', cats:'ক্যাটাগরি', addCat:'নতুন ক্যাটাগরি', editCat:'ক্যাটাগরি এডিট', name:'নাম', icon:'আইকন', color:'রং', catInUse:'এই ক্যাটাগরিতে এন্ট্রি আছে, তাই মুছা যাবে না। নাম বদলাতে পারেন।', sure:'নিশ্চিত?', yesDel:'হ্যাঁ, মুছুন', backupSoon:'Excel এক্সপোর্ট পরের ধাপে আসছে।', entries:'টি এন্ট্রি', data:'ডেটা', version:'ভার্সন', whereCloud:'ডেটা আপনার Claude অ্যাকাউন্টে সেভ হচ্ছে, শুধু আপনিই দেখতে পারবেন। ফোন বা কম্পিউটার যেখান থেকেই খুলুন, একই হিসাব দেখাবে।', whereLocal:'ডেটা এই ফোন/ব্রাউজারেই সেভ হচ্ছে।', backup:'ব্যাকআপ', doBackup:'ব্যাকআপ নিন', doBackupSub:'ফাইলটা Google Drive-এ সেভ করুন', restore:'ব্যাকআপ থেকে ফেরত আনুন', restoreSub:'আগের ব্যাকআপ ফাইল বাছুন', lastBackup:'শেষ ব্যাকআপ', never:'এখনো নেওয়া হয়নি', restored:'ফেরত আনা হয়েছে', badFile:'এটা সঠিক ব্যাকআপ ফাইল না', remind:'অনেকদিন ব্যাকআপ নেওয়া হয়নি। এখনই নিন' },
-  en: { app:'Money Book', home:'Home', list:'Entries', report:'Reports', settings:'Settings', savings:'Saved this month', income:'Income', expense:'Expense', balance:'Savings', today:'Today', yesterday:'Yesterday', recent:'Recent entries', noEntries:'No entries yet. Tap + below to add your first one.', newEntry:'New entry', editEntry:'Edit entry', cancel:'Cancel', amount:'Amount', category:'Category', date:'Date', method:'Paid via', note:'Note', notePh:'Optional', save:'Save', del:'Delete', saved:'Saved', deleted:'Deleted', undo:'Undo', needAmt:'Enter an amount', needCat:'Pick a category', search:'Search note or category', all:'All', daily:'Daily', monthly:'Monthly', yearly:'Yearly', byCat:'Spending by category', byCatIn:'Income by category', inVsEx:'Income vs expense', perDay:'Spending per day', nothing:'No entries in this period', language:'Language', theme:'Theme', auto:'Auto', light:'Light', dark:'Dark', cats:'Categories', addCat:'New category', editCat:'Edit category', name:'Name', icon:'Icon', color:'Colour', catInUse:'This category has entries, so it can’t be deleted. You can rename it.', sure:'Are you sure?', yesDel:'Yes, delete', backupSoon:'Excel export comes in the next step.', entries:' entries', data:'Data', version:'Version', whereCloud:'Your data is saved to your Claude account and only you can see it. Open it from your phone or computer and you get the same book.', whereLocal:'Your data is saved on this device.', backup:'Backup', doBackup:'Back up now', doBackupSub:'Save the file to Google Drive', restore:'Restore from backup', restoreSub:'Pick an earlier backup file', lastBackup:'Last backup', never:'Not yet', restored:'Restored', badFile:'That is not a valid backup file', remind:'No backup for a while. Back up now' },
+  bn: { app:'খরচের খাতা', home:'হোম', list:'লেনদেন', report:'রিপোর্ট', settings:'সেটিংস', savings:'এই মাসের সঞ্চয়', income:'আয়', expense:'ব্যয়', balance:'সঞ্চয়', today:'আজ', yesterday:'গতকাল', recent:'সাম্প্রতিক লেনদেন', noEntries:'এখনো কোনো এন্ট্রি নেই। নিচের + চেপে প্রথম এন্ট্রি দিন।', newEntry:'নতুন এন্ট্রি', editEntry:'এন্ট্রি এডিট', cancel:'বাতিল', amount:'পরিমাণ', category:'ক্যাটাগরি', date:'তারিখ', method:'মাধ্যম', note:'নোট', notePh:'ঐচ্ছিক', save:'সেভ করুন', del:'মুছে ফেলুন', saved:'সেভ হয়েছে', deleted:'মুছে ফেলা হয়েছে', undo:'ফিরিয়ে আনুন', needAmt:'টাকার পরিমাণ দিন', needCat:'একটা ক্যাটাগরি বাছুন', search:'খুঁজুন (নোট বা ক্যাটাগরি)', all:'সব', daily:'দৈনিক', monthly:'মাসিক', yearly:'বার্ষিক', byCat:'ক্যাটাগরি অনুযায়ী ব্যয়', byCatIn:'ক্যাটাগরি অনুযায়ী আয়', inVsEx:'আয় বনাম ব্যয়', perDay:'দিন অনুযায়ী ব্যয়', nothing:'এই সময়ে কোনো লেনদেন নেই', language:'ভাষা', theme:'থিম', auto:'অটো', light:'লাইট', dark:'ডার্ক', cats:'ক্যাটাগরি', addCat:'নতুন ক্যাটাগরি', editCat:'ক্যাটাগরি এডিট', name:'নাম', icon:'আইকন', color:'রং', catInUse:'এই ক্যাটাগরিতে এন্ট্রি আছে, তাই মুছা যাবে না। নাম বদলাতে পারেন।', sure:'নিশ্চিত?', yesDel:'হ্যাঁ, মুছুন', backupSoon:'Excel এক্সপোর্ট পরের ধাপে আসছে।', entries:'টি এন্ট্রি', data:'ডেটা', version:'ভার্সন', whereCloud:'ডেটা আপনার Claude অ্যাকাউন্টে সেভ হচ্ছে, শুধু আপনিই দেখতে পারবেন। ফোন বা কম্পিউটার যেখান থেকেই খুলুন, একই হিসাব দেখাবে।', whereLocal:'ডেটা এই ফোন/ব্রাউজারেই সেভ হচ্ছে।', backup:'ব্যাকআপ', doBackup:'ব্যাকআপ নিন', doBackupSub:'ফাইলটা Google Drive-এ সেভ করুন', restore:'ব্যাকআপ থেকে ফেরত আনুন', restoreSub:'আগের ব্যাকআপ ফাইল বাছুন', lastBackup:'শেষ ব্যাকআপ', never:'এখনো নেওয়া হয়নি', restored:'ফেরত আনা হয়েছে', badFile:'এটা সঠিক ব্যাকআপ ফাইল না', remind:'অনেকদিন ব্যাকআপ নেওয়া হয়নি। এখনই নিন', debt:'দেনা-পাওনা', willGet:'মোট পাব', willGive:'মোট দেব', gave:'আমি দিলাম', got:'আমি পেলাম', gaveSub:'ধার দিলাম বা ফেরত দিলাম', gotSub:'ধার নিলাম বা ফেরত পেলাম', person:'নাম', personPh:'কার সাথে লেনদেন', needPerson:'নাম লিখুন', pabo:'পাব', debo:'দেব', clear:'হিসাব মিটে গেছে', noDebt:'এখনো কোনো দেনা-পাওনা নেই। নিচের + চেপে যোগ করুন।', newDebt:'দেনা-পাওনা যোগ', editDebt:'দেনা-পাওনা এডিট', history:'লেনদেনের ইতিহাস', addFor:'নতুন লেনদেন', bal:'ব্যালান্স', settled:'মিটে যাওয়া হিসাব' },
+  en: { app:'Money Book', home:'Home', list:'Entries', report:'Reports', settings:'Settings', savings:'Saved this month', income:'Income', expense:'Expense', balance:'Savings', today:'Today', yesterday:'Yesterday', recent:'Recent entries', noEntries:'No entries yet. Tap + below to add your first one.', newEntry:'New entry', editEntry:'Edit entry', cancel:'Cancel', amount:'Amount', category:'Category', date:'Date', method:'Paid via', note:'Note', notePh:'Optional', save:'Save', del:'Delete', saved:'Saved', deleted:'Deleted', undo:'Undo', needAmt:'Enter an amount', needCat:'Pick a category', search:'Search note or category', all:'All', daily:'Daily', monthly:'Monthly', yearly:'Yearly', byCat:'Spending by category', byCatIn:'Income by category', inVsEx:'Income vs expense', perDay:'Spending per day', nothing:'No entries in this period', language:'Language', theme:'Theme', auto:'Auto', light:'Light', dark:'Dark', cats:'Categories', addCat:'New category', editCat:'Edit category', name:'Name', icon:'Icon', color:'Colour', catInUse:'This category has entries, so it can’t be deleted. You can rename it.', sure:'Are you sure?', yesDel:'Yes, delete', backupSoon:'Excel export comes in the next step.', entries:' entries', data:'Data', version:'Version', whereCloud:'Your data is saved to your Claude account and only you can see it. Open it from your phone or computer and you get the same book.', whereLocal:'Your data is saved on this device.', backup:'Backup', doBackup:'Back up now', doBackupSub:'Save the file to Google Drive', restore:'Restore from backup', restoreSub:'Pick an earlier backup file', lastBackup:'Last backup', never:'Not yet', restored:'Restored', badFile:'That is not a valid backup file', remind:'No backup for a while. Back up now', debt:'Debts', willGet:'To receive', willGive:'To pay', gave:'I gave', got:'I received', gaveSub:'Lent money or paid back', gotSub:'Borrowed money or got paid back', person:'Name', personPh:'Who is it with', needPerson:'Enter a name', pabo:'to receive', debo:'to pay', clear:'All settled', noDebt:'No debts yet. Tap + below to add one.', newDebt:'Add debt entry', editDebt:'Edit debt entry', history:'History', addFor:'New entry', bal:'Balance', settled:'Settled' },
 };
 
 /* ---------- state ---------- */
-const S = { entries: [], cats: [], set: { k: 'settings', lang: 'bn', theme: 'auto' }, tab: 'home', q: '', ftype: 'all', fmonth: null, rmode: 'month', rdate: null };
+const S = { debts: [], person: null, entries: [], cats: [], set: { k: 'settings', lang: 'bn', theme: 'auto' }, tab: 'home', q: '', ftype: 'all', fmonth: null, rmode: 'month', rdate: null };
 const t = k => (TX[S.set.lang] || TX.bn)[k] || k;
 const loc = () => S.set.lang === 'en' ? 'en-IN' : 'bn-BD';
 const num = n => new Intl.NumberFormat(loc(), { maximumFractionDigits: 2 }).format(n);
@@ -166,7 +169,7 @@ function toast(msg, undoFn) {
 }
 
 /* ---------- views ---------- */
-const NAV = [['home','home'],['list','list'],['add',null],['report','chart'],['settings','gear']];
+const NAV = [['home','home'],['list','list'],['add',null],['debt','people'],['report','chart'],['settings','gear']];
 function renderNav() {
   $('#nav').innerHTML = NAV.map(([k, i]) => k === 'add'
     ? `<button class="fab" data-nav="add" aria-label="${esc(t('newEntry'))}">+</button>`
@@ -256,13 +259,13 @@ function vSettings() {
     <h2>${esc(t('cats'))} · ${esc(t('expense'))}</h2><div class="set">${catList('ex')}<button data-newcat="ex"><span class="i">+ ${esc(t('addCat'))}</span></button></div>
     <h2>${esc(t('cats'))} · ${esc(t('income'))}</h2><div class="set">${catList('in')}<button data-newcat="in"><span class="i">+ ${esc(t('addCat'))}</span></button></div>
         <h2>${esc(t('data'))}</h2><div class="set"><div><span>${esc(num(S.entries.length))}${esc(t('entries'))}</span></div><div><span class="muted">${esc(t(S.cloud ? 'whereCloud' : 'whereLocal'))}</span></div><div><span class="muted">${esc(t('backupSoon'))}</span></div></div>
-    <p class="muted" style="text-align:center;margin-top:20px">${esc(t('app'))} · ${esc(t('version'))} 1.0</p>`;
+    <p class="muted" style="text-align:center;margin-top:20px">${esc(t('app'))} · ${esc(t('version'))} 1.1</p>`;
 }
 function render() {
   applyTheme();
   $('#title').textContent = S.tab === 'home' ? t('app') : t(S.tab);
   renderNav();
-  $('#view').innerHTML = { home: vHome, list: vList, report: vReport, settings: vSettings }[S.tab]();
+  $('#view').innerHTML = { home: vHome, list: vList, debt: vDebt, report: vReport, settings: vSettings }[S.tab]();
   const q = $('#q');
   if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
 }
@@ -357,7 +360,7 @@ function needBackup() {
   return !last || (Date.now() - last.getTime()) > 7 * 864e5;
 }
 async function doBackup() {
-  const data = JSON.stringify({ app: 'khoroch-khata', v: 1, at: new Date().toISOString(), entries: S.entries, cats: S.cats, settings: { lang: S.set.lang, theme: S.set.theme } });
+  const data = JSON.stringify({ app: 'khoroch-khata', v: 1, at: new Date().toISOString(), entries: S.entries, debts: S.debts, cats: S.cats, settings: { lang: S.set.lang, theme: S.set.theme } });
   const name = `khoroch-backup-${todayStr()}.json`;
   const file = new File([data], name, { type: 'application/json' });
   let ok = false;
@@ -381,6 +384,14 @@ async function doRestore(f) {
       await Store.putEntry(clean);
       if (have.has(clean.id)) S.entries = S.entries.map(x => x.id === clean.id ? clean : x); else S.entries.push(clean);
     }
+    if (Array.isArray(d.debts)) {
+      for (const x of d.debts) {
+        if (!x || !x.id || !(x.amount > 0) || !/^\d{4}-\d\d-\d\d$/.test(x.date) || (x.dir !== 'gave' && x.dir !== 'got') || !x.person) continue;
+        const c = { id: String(x.id), person: String(x.person).slice(0, 60), dir: x.dir, amount: +x.amount, date: x.date, note: String(x.note || ''), createdAt: +x.createdAt || Date.now() };
+        await Store.putDebt(c);
+        S.debts = S.debts.filter(y => y.id !== c.id).concat(c);
+      }
+    }
     if (Array.isArray(d.cats)) {
       for (const c of d.cats) if (c && c.id && !S.cats.some(x => x.id === c.id)) S.cats.push({ id: String(c.id), type: c.type === 'in' ? 'in' : 'ex', bn: String(c.bn || ''), en: String(c.en || ''), icon: ICONS[c.icon] ? c.icon : 'more', color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#888888', order: +c.order || S.cats.length });
       await saveCats();
@@ -389,11 +400,89 @@ async function doRestore(f) {
   } catch (e) { toast(t('badFile')); }
 }
 
+
+/* ---------- দেনা-পাওনা ---------- */
+const sign = x => x.dir === 'gave' ? x.amount : -x.amount; // + means they owe me
+function people() {
+  const m = new Map();
+  for (const x of S.debts) {
+    const k = x.person.trim(); const p = m.get(k) || { name: k, bal: 0, last: '' };
+    p.bal += sign(x); if (x.date > p.last) p.last = x.date; m.set(k, p);
+  }
+  return [...m.values()].map(p => ({ ...p, bal: Math.round(p.bal * 100) / 100 }));
+}
+function balTxt(b) { return b > 0 ? `${tk(b)} ${t('pabo')}` : b < 0 ? `${tk(-b)} ${t('debo')}` : t('clear'); }
+function vDebt() {
+  $('#sub').textContent = '';
+  const ps = people();
+  const get = ps.filter(p => p.bal > 0).reduce((a, p) => a + p.bal, 0), give = ps.filter(p => p.bal < 0).reduce((a, p) => a - p.bal, 0);
+  const open = ps.filter(p => p.bal !== 0).sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+  const done = ps.filter(p => p.bal === 0).sort((a, b) => b.last.localeCompare(a.last));
+  const row = p => `<button class="it" data-person="${esc(p.name)}"><div class="ic" style="background:${p.bal > 0 ? 'var(--in)' : p.bal < 0 ? 'var(--out)' : '#888'}22;color:${p.bal > 0 ? 'var(--in)' : p.bal < 0 ? 'var(--out)' : '#888'};font-weight:700">${esc(p.name.slice(0, 1))}</div><div class="t">${esc(p.name)}<small>${esc(dayLabel(p.last))}</small></div><div class="amt ${p.bal > 0 ? 'i' : p.bal < 0 ? 'o' : 'muted'}">${esc(balTxt(p.bal))}</div></button>`;
+  return `<div class="dsum"><div class="bal" style="padding:12px 14px"><small>${esc(t('willGet'))}</small><div class="big" style="font-size:24px">${esc(tk(get))}</div></div><div class="bal neg" style="padding:12px 14px"><small>${esc(t('willGive'))}</small><div class="big" style="font-size:24px">${esc(tk(give))}</div></div></div>
+    ${ps.length ? (open.length ? `<h2>${esc(t('debt'))}</h2>` + open.map(row).join('') : '') + (done.length ? `<h2>${esc(t('settled'))}</h2>` + done.map(row).join('') : '') : `<div class="empty">${esc(t('noDebt'))}</div>`}`;
+}
+function personSheet(name) {
+  const list = S.debts.filter(x => x.person.trim() === name).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  if (!list.length) { closeSheet(); return; }
+  let run = 0;
+  const rows = list.map(x => { run += sign(x); return { x, run: Math.round(run * 100) / 100 }; }).reverse();
+  openSheet(`<div class="sh"><b>${esc(name)}</b><button class="x" data-close>✕</button></div>
+    <div class="bal ${run < 0 ? 'neg' : ''}"><small>${esc(t('bal'))}</small><div class="big" style="font-size:26px">${esc(balTxt(Math.round(run * 100) / 100))}</div></div>
+    <button class="btn" data-addfor>+ ${esc(t('addFor'))}</button>
+    <h2>${esc(t('history'))}</h2>
+    ${rows.map(({ x, run }) => `<button class="it" data-dedit="${esc(x.id)}"><div class="t">${esc(t(x.dir))} <b class="${x.dir === 'gave' ? 'o' : 'i'}">${esc(tk(x.amount))}</b><small>${esc(fmtDate(x.date, { day: 'numeric', month: 'long', year: 'numeric' }))}${x.note ? ' · ' + esc(x.note) : ''}</small></div><div class="amt muted" style="font-size:12.5px;font-weight:400;text-align:end">${esc(t('bal'))}<br>${esc(balTxt(run))}</div></button>`).join('')}`, s => {
+    s.querySelector('[data-close]').onclick = closeSheet;
+    s.querySelector('[data-addfor]').onclick = () => debtSheet(null, name);
+    s.querySelectorAll('[data-dedit]').forEach(b => b.onclick = () => debtSheet(S.debts.find(x => x.id === b.dataset.dedit)));
+  });
+}
+function debtSheet(existing, presetName) {
+  const f = existing ? { ...existing } : { person: presetName || '', dir: 'gave', amount: '', date: todayStr(), note: '' };
+  const names = [...new Set(S.debts.map(x => x.person.trim()))].sort();
+  const draw = () => openSheet(`<div class="sh"><b>${esc(t(existing ? 'editDebt' : 'newDebt'))}</b><button class="x" data-close>${esc(t('cancel'))}</button></div>
+    <label class="f"><span>${esc(t('person'))}</span><input id="dp" type="text" list="dpl" maxlength="60" placeholder="${esc(t('personPh'))}" value="${esc(f.person)}"></label>
+    <datalist id="dpl">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="row2" style="margin-top:10px">
+      <button class="cat ${f.dir === 'gave' ? 'sel' : ''}" data-dir="gave" style="padding:10px"><b class="o">${esc(t('gave'))}</b><br><small class="muted">${esc(t('gaveSub'))}</small></button>
+      <button class="cat ${f.dir === 'got' ? 'sel' : ''}" data-dir="got" style="padding:10px"><b class="i">${esc(t('got'))}</b><br><small class="muted">${esc(t('gotSub'))}</small></button>
+    </div>
+    <div class="amtin"><span class="${f.dir === 'got' ? 'i' : 'o'}">৳</span><input id="da" type="text" inputmode="decimal" placeholder="0" value="${esc(f.amount)}" aria-label="${esc(t('amount'))}"></div>
+    <label class="f"><span>${esc(t('date'))}</span><input id="dd" type="date" value="${esc(f.date)}"></label>
+    <label class="f"><span>${esc(t('note'))}</span><input id="dn" type="text" maxlength="120" placeholder="${esc(t('notePh'))}" value="${esc(f.note)}"></label>
+    <button class="btn ${f.dir === 'gave' ? 'red' : ''}" data-save>${esc(t('save'))}</button>
+    ${existing ? `<button class="btn ghost" data-del>${esc(t('del'))}</button>` : ''}`, s => {
+    const grab = () => { f.person = s.querySelector('#dp').value.trim(); f.amount = s.querySelector('#da').value; f.date = s.querySelector('#dd').value || todayStr(); f.note = s.querySelector('#dn').value.trim(); };
+    s.querySelector('[data-close]').onclick = closeSheet;
+    s.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => { grab(); f.dir = b.dataset.dir; draw(); });
+    s.querySelector('[data-save]').onclick = async () => {
+      grab();
+      if (!f.person) { toast(t('needPerson')); s.querySelector('#dp').focus(); return; }
+      const amt = parseFloat(String(f.amount).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/,/g, ''));
+      if (!(amt > 0)) { toast(t('needAmt')); s.querySelector('#da').focus(); return; }
+      const x = { id: f.id || uid(), person: f.person, dir: f.dir, amount: Math.round(amt * 100) / 100, date: f.date, note: f.note, createdAt: f.createdAt || Date.now() };
+      await Store.putDebt(x);
+      S.debts = S.debts.filter(y => y.id !== x.id).concat(x);
+      toast(t('saved')); render(); personSheet(x.person);
+    };
+    const del = s.querySelector('[data-del]');
+    if (del) del.onclick = async () => {
+      const old = S.debts.find(y => y.id === f.id);
+      await Store.delDebt(f.id); S.debts = S.debts.filter(y => y.id !== f.id);
+      render(); personSheet(old.person);
+      toast(t('deleted'), async () => { await Store.putDebt(old); S.debts.push(old); render(); personSheet(old.person); });
+    };
+    if (!existing && !f.person) s.querySelector('#dp').focus();
+  });
+  draw();
+}
+
 /* ---------- events ---------- */
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.closest('#sheet')) return;
   const d = b.dataset;
-  if (d.nav) { if (d.nav === 'add') entrySheet(); else { S.tab = d.nav; render(); scrollTo(0, 0); } }
+  if (d.nav) { if (d.nav === 'add') { if (S.tab === 'debt') debtSheet(); else entrySheet(); } else { S.tab = d.nav; render(); scrollTo(0, 0); } }
+  else if ('person' in d) personSheet(d.person);
   else if (d.edit) entrySheet(S.entries.find(x => x.id === d.edit));
   else if (d.ftype) { S.ftype = d.ftype; render(); }
   else if ('fmonth' in d) { S.fmonth = d.fmonth || null; render(); }
@@ -420,6 +509,7 @@ document.addEventListener('click', async e => {
   try { [entries, meta] = await Store.loadAll(); }
   catch (e) { Cloud.db = null; [entries, meta] = await Promise.all([DB.all('entries'), DB.all('meta')]); setTimeout(() => toast('অনলাইন ডেটা লোড হয়নি, পেজটা আবার খুলুন'), 300); }
   S.entries = entries || [];
+  try { S.debts = await withTimeout(Store.allDebts(), 15000); } catch (e) { S.debts = []; }
   const cats = (meta || []).find(m => m.k === 'cats');
   S.cats = cats ? cats.list.map(c => ({ ...c })) : DEF_CATS.map(c => ({ ...c }));
   const st = (meta || []).find(m => m.k === 'settings');

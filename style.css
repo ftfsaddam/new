@@ -23,10 +23,10 @@ h2{font-size:14px;color:var(--mut);font-weight:600;margin:18px 4px 8px}
 .day{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin:14px 4px 6px}
 .empty{text-align:center;color:var(--mut);padding:40px 16px}
 .nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;justify-content:space-around;align-items:center;background:var(--card);padding:6px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.nav button{background:none;border:0;font-size:11.5px;color:var(--mut);text-align:center;width:64px;min-height:44px;cursor:pointer;padding:0}
+.nav button{background:none;border:0;font-size:11.5px;color:var(--mut);text-align:center;flex:1;max-width:72px;min-height:44px;white-space:nowrap;cursor:pointer;padding:0}
 .nav .on{color:var(--in);font-weight:600}
 .nav svg{width:22px;height:22px;display:block;margin:0 auto 1px}
-.nav .fab{width:54px;height:54px;border-radius:50%;background:var(--out);color:#fff;font-size:30px;line-height:1;margin-top:-28px;box-shadow:0 6px 16px -4px var(--out)}
+.nav .fab{flex:none;width:54px;height:54px;border-radius:50%;background:var(--out);color:#fff;font-size:30px;line-height:1;margin-top:-28px;box-shadow:0 6px 16px -4px var(--out)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--line);border-radius:12px;padding:4px;gap:4px}
 .seg button{border:0;background:none;padding:8px;border-radius:9px;font-weight:600;color:var(--mut);cursor:pointer;min-height:40px}
 .seg .act{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -84,3 +84,4 @@ label.f input:focus,label.f select:focus{outline:0}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:22px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;white-space:nowrap}
 .toast.show{opacity:1}
 .toast button{background:none;border:0;color:#7fd3d9;font-weight:600;margin-inline-start:10px;cursor:pointer;pointer-events:auto}
+.dsum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.dsum .big{overflow:hidden;text-overflow:ellipsis}
